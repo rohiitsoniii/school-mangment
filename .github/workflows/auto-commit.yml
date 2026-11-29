@@ -1,0 +1,59 @@
+name: Random daily auto commits
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: autocommit
+  cancel-in-progress: false
+
+jobs:
+  auto-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Add one commit if a slot is due
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # All scheduling is in India Standard Time (UTC+05:30).
+          DAY=$(TZ=Asia/Kolkata date +%F)
+          HH=$(TZ=Asia/Kolkata date +%H)
+          MM=$(TZ=Asia/Kolkata date +%M)
+          SLOT=$((10#$HH * 2 + 10#$MM / 30))
+
+          # Pick 1..5 distinct 30-minute slots for this day.
+          # The choice is deterministic for a given date, but changes every day.
+          HASH=$(printf '%s' "$DAY" | sha256sum | cut -c1-8)
+          TARGET=$((0x$HASH % 5 + 1))
+          read -r -a SLOTS < <(seq 0 47 | shuf --random-source=<(printf '%s' "$DAY" | sha256sum | awk '{print $1}') | head -n "$TARGET")
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Commit at most one due slot per run, so pushes are spread over the day.
+          for s in "${SLOTS[@]}"; do
+            [ "$s" -le "$SLOT" ] || continue
+            if git log --format=%s --grep="autocommit $DAY slot=$s" | grep -q .; then
+              continue
+            fi
+            printf 'autocommit %s slot=%s at %s\n' "$DAY" "$s" "$(date -u +%FT%TZ)" >> foobar.txt
+            git add foobar.txt
+            git commit -m "autocommit $DAY slot=$s"
+            git push origin HEAD:main
+            echo "Added commit for slot $s (target=$TARGET)"
+            exit 0
+          done
+
+          echo "Nothing due right now (target=$TARGET, current slot=$SLOT)"
