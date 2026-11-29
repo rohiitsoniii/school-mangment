@@ -39,8 +39,11 @@ jobs:
           TARGET=$((0x$HASH % 5 + 1))
           read -r -a SLOTS < <(seq 0 47 | shuf --random-source=<(printf '%s' "$DAY" | sha256sum | awk '{print $1}') | head -n "$TARGET")
 
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Author as the repo owner so GitHub credits these commits on the
+          # rohiitsoniii contribution graph. This noreply address is linked
+          # to that account and counts as a connected email.
+          git config user.name "rohiitsoniii"
+          git config user.email "92051653+rohiitsoniii@users.noreply.github.com"
 
           # Commit at most one due slot per run, so pushes are spread over the day.
           for s in "${SLOTS[@]}"; do
