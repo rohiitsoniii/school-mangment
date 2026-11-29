@@ -37,7 +37,7 @@ jobs:
           # The choice is deterministic for a given date, but changes every day.
           HASH=$(printf '%s' "$DAY" | sha256sum | cut -c1-8)
           TARGET=$((0x$HASH % 5 + 1))
-          read -r -a SLOTS < <(seq 0 47 | shuf --random-source=<(printf '%s' "$DAY" | sha256sum | awk '{print $1}') | head -n "$TARGET")
+          mapfile -t SLOTS < <(seq 0 47 | shuf --random-source=<(printf '%s' "$DAY" | sha256sum | awk '{print $1}') | head -n "$TARGET")
 
           # Author as the repo owner so GitHub credits these commits on the
           # rohiitsoniii contribution graph. This noreply address is linked
